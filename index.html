@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <title>3D Ski Prototype</title>
+  <style>
+    body { margin:0; overflow:hidden; background:#000; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<script>
+// === BASIC 3D STEEP-LIKE SKI PROTOTYPE ===
+// (Dette er et teknisk grunnlag. Et realistisk Steep-lignende spill krever
+// mye mer innhold, fysikk, animasjon og shaders, men dette er en startbar
+// 3D nedoverbakke-ski-engine i HTML.)
+
+// ---- SETUP ----
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x87ceeb, 10, 200);
+
+const camera = new THREE.PerspectiveCamera(
+  75,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  2000
+);
+camera.position.set(0, 3, 6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// ---- LIGHT ----
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(50, 200, 100);
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+
+// ---- TERRAIN (Snow Mountain Slope) ----
+// Simple sloped plane
+const terrainGeo = new THREE.PlaneGeometry(500, 500, 200, 200);
+terrainGeo.rotateX(-Math.PI / 2);
+
+// Small random height variation for more realism
+for (let i = 0; i < terrainGeo.attributes.position.count; i++) {
+  const y = (Math.random() - 0.5) * 0.5;
+  terrainGeo.attributes.position.setY(i, y);
+}
+terrainGeo.computeVertexNormals();
+
+const terrainMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.9,
+  metalness: 0.0,
+});
+
+const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+scene.add(terrain);
+
+// ---- SKIER ----
+const skierGeo = new THREE.BoxGeometry(0.5, 1.7, 0.5);
+const skierMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+const skier = new THREE.Mesh(skierGeo, skierMat);
+skier.position.set(0, 2, 0);
+scene.add(skier);
+
+// Skis
+const skiGeo = new THREE.BoxGeometry(0.1, 0.05, 1.2);
+const skiMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+
+const leftSki = new THREE.Mesh(skiGeo, skiMat);
+leftSki.position.set(-0.25, 1.1, 0);
+scene.add(leftSki);
+
+const rightSki = new THREE.Mesh(skiGeo, skiMat);
+rightSki.position.set(0.25, 1.1, 0);
+scene.add(rightSki);
+
+// ---- PHYSICS-LIKE VARIABLES ----
+let velocityZ = 0;
+let velocityX = 0;
+let gravity = 0.02;
+let turnSpeed = 0.05;
+
+let steerLeft = false;
+let steerRight = false;
+
+// ---- INPUT ----
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") steerLeft = true;
+  if (e.key === "ArrowRight") steerRight = true;
+});
+
+document.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft") steerLeft = false;
+  if (e.key === "ArrowRight") steerRight = false;
+});
+
+// ---- TREES ----
+function createTree(x, z) {
+  const tree = new THREE.Group();
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.2, 1),
+    new THREE.MeshStandardMaterial({ color: 0x8b4513 })
+  );
+  trunk.position.y = 0.5;
+  tree.add(trunk);
+
+  const foliage = new THREE.Mesh(
+    new THREE.ConeGeometry(1, 2, 10),
+    new THREE.MeshStandardMaterial({ color: 0x0a5e0a })
+  );
+  foliage.position.y = 2;
+  tree.add(foliage);
+
+  tree.position.set(x, 0, z);
+  scene.add(tree);
+}
+
+// Scatter trees across slope
+for (let i = 0; i < 200; i++) {
+  const x = (Math.random() - 0.5) * 80;
+  const z = -Math.random() * 400;
+  createTree(x, z);
+}
+
+// ---- CAMERA FOLLOW ----
+function updateCamera() {
+  camera.position.x = skier.position.x;
+  camera.position.z = skier.position.z + 8;
+  camera.position.y = skier.position.y + 3;
+  camera.lookAt(skier.position.x, skier.position.y + 1, skier.position.z);
+}
+
+// ---- GAME LOOP ----
+function animate() {
+  requestAnimationFrame(animate);
+
+  // Ski physics
+  velocityZ -= gravity;
+
+  if (steerLeft) velocityX -= turnSpeed;
+  if (steerRight) velocityX += turnSpeed;
+
+  skier.position.x += velocityX;
+  skier.position.z += velocityZ;
+
+  leftSki.position.x = skier.position.x - 0.25;
+  leftSki.position.z = skier.position.z;
+  rightSki.position.x = skier.position.x + 0.25;
+  rightSki.position.z = skier.position.z;
+
+  updateCamera();
+
+  renderer.render(scene, camera);
+}
+animate();
+
+</script>
+</body>
+</html>
